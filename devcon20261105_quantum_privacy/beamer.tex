@@ -1,0 +1,641 @@
+\documentclass[aspectratio=1610]{beamer}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{hyperref} % before url package otherwise there is a pb
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{multirow}
+\usepackage{multicol}
+\usepackage{appendixnumberbeamer}
+\usepackage{colortbl}
+\usepackage{fontawesome5}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,backgrounds,decorations.pathreplacing}
+
+\setbeamertemplate{navigation symbols}{%
+    \usebeamerfont{footline}%
+    \usebeamercolor[fg]{footline}%
+    \hspace{1em}%
+    \insertframenumber/\inserttotalframenumber
+}
+\setbeamercolor{footline}{fg=white}
+
+% Dark theme
+\setbeamercolor{background canvas}{bg=black}
+\setbeamercolor{normal text}{fg=white}
+\setbeamercolor{frametitle}{fg=white}
+\setbeamercolor{title}{fg=white}
+\setbeamercolor{subtitle}{fg=white}
+\setbeamercolor{author}{fg=white}
+\setbeamercolor{date}{fg=white}
+\setbeamercolor{institute}{fg=white}
+\setbeamercolor{item}{fg=white}
+\setbeamercolor{itemize item}{fg=white}
+\setbeamercolor{itemize subitem}{fg=white}
+\setbeamercolor{enumerate item}{fg=white}
+\setbeamercolor{enumerate subitem}{fg=white}
+\setbeamercolor{structure}{fg=white}
+\setbeamercolor{section in toc}{fg=white}
+
+\definecolor{btcOrange}{HTML}{F7931A}
+\definecolor{ethPurple}{HTML}{627EEA}
+\definecolor{solGreen}{HTML}{2A9D8F}
+\definecolor{pqRed}{HTML}{E63946}
+\definecolor{pqBlue}{HTML}{1D3557}
+\definecolor{slipGray}{HTML}{457B9D}
+\definecolor{bgLight}{HTML}{F1FAEE}
+\definecolor{chainGold}{HTML}{E9C46A}
+
+\arrayrulecolor{white}
+
+% Styled clickable link: cyan, underlined, monospace
+\newcommand{\link}[2]{\href{#1}{\textcolor{cyan}{\underline{\texttt{#2}}}}}
+
+\newcommand{\ok}[1]{\textcolor{solGreen}{#1}}
+\newcommand{\bad}[1]{\textcolor{pqRed}{#1}}
+\newcommand{\warn}[1]{\textcolor{chainGold}{#1}}
+\newcommand{\enc}{\mathrm{enc}}
+\newcommand{\dlog}{\mathrm{dlog}}
+\newcommand{\Ped}{\mathsf{Ped}}
+\newcommand{\Pos}{\mathsf{Pos}}
+\newcommand{\KDF}{\mathsf{KDF}}
+
+% Background of the backup slides, and the highlight fill follows the canvas
+\definecolor{backupGray}{HTML}{2B2B2B}
+\colorlet{canvasBg}{black}
+
+% Framed highlight, dark-theme friendly
+\newcommand{\highlight}[2][.92]{%
+  \begin{center}%
+  \setlength{\fboxrule}{0.5pt}\setlength{\fboxsep}{6pt}%
+  \fcolorbox{white}{canvasBg}{\parbox{#1\linewidth}{\centering #2}}%
+  \end{center}}
+
+\tikzset{
+  box/.style={draw=white, thick, rounded corners, text=white, align=center, font=\small},
+  neutral/.style={fill=white!12!black, draw=white},
+  danger/.style={fill=pqRed!35!black, draw=pqRed},
+  danger!/.style={fill=pqRed!60!black, draw=pqRed},
+  info/.style={fill=ethPurple!40!black, draw=ethPurple},
+  fixed/.style={fill=solGreen!45!black, draw=solGreen},
+  gold/.style={fill=chainGold!35!black, draw=chainGold},
+  arrow/.style={-{Stealth[length=2mm]}, thick, white},
+}
+
+% Conclusion slide: a protocol logo beside a short list of items
+\newcommand{\protocolrow}[2]{%
+    \begin{minipage}[c]{1.3cm}\centering\includegraphics[height=0.85cm]{#1}\end{minipage}%
+    \hfill
+    \begin{minipage}[c]{0.86\textwidth}\footnotesize
+        \begin{itemize}\setlength{\itemsep}{1pt}
+            #2
+        \end{itemize}
+    \end{minipage}\par\vspace{0.3cm}}
+
+\title{\textbf{You can't withdraw your privacy}}
+\subtitle{PQ analysis of Kohaku privacy protocols}
+\author{
+    Simon Masson\\
+    November 5th, 2026
+}
+\date{
+    \includegraphics[height=4em]{zknox-logo.png}
+    \hspace{2cm}
+    \includegraphics[width=4cm]{devcon-logo.png}
+}
+
+\begin{document}
+
+\begin{frame}
+\titlepage
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}{ZKNOX team}
+  \begin{minipage}{.63\linewidth}
+    \begin{tabular}{rl}
+      \multirow{4}{*}{\includegraphics[width=1.8cm]{NB.jpeg}} & \textbf{Nicolas Bacca}\\
+                               & \small{$20^+$ years experience ($10^+$y web3)}\\
+                               & Security and hardware specialist\\
+                               & \small{Prev.~Ledger cofounder/CTO}\\
+                               & \\
+      \multirow{4}{*}{\includegraphics[width=1.8cm]{RD.jpeg}} & \textbf{Renaud Dubois}\\
+                               & \small{$20^+$ years experience ($3^+$y web3)}\\
+                               & Cryptographer\\
+                               & \small{Prev.~Ledger, Thales}\\
+                               & \\
+      \multirow{4}{*}{\includegraphics[width=1.8cm]{SM.jpg}} & \textbf{Simon Masson}\\
+                               & \small{$8^+$ years experience ($4^+$y web3)}\\
+                               & Cryptographer\\
+                               & \small{Prev.~Heliax, Thales}\\
+    \end{tabular}
+  \end{minipage}
+  \hfill
+  \begin{minipage}{.35\linewidth}
+    \begin{itemize}
+        \item Secure hardware signers,
+        \item Verifier gas optimization,
+        \item Hardware wallet security,
+        \item \ok{Post-quantum} signatures,
+        \item \ok{Privacy} protocols.
+    \end{itemize}
+    \vspace{1em}
+    \link{https://zknox.com/}{zknox.com}
+  \end{minipage}
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}{Before we start: a widespread claim}
+    \link{https://assets.ctfassets.net/sygt3q11s4a9/6EjYavuGdtJDYCqaJrASj9/9f464a8bf26f44bd6c85710fe7e4a29f/Quantum_Computing_and_Blockchain_v10.3_15April2026.pdf}{Coinbase report}:
+    \begin{quote}\textit{"These systems are used in privacy systems, such as private
+    transaction systems and in mixers. The zero-knowledge property of these systems is usually
+    information theoretic and is therefore \textbf{unaffected by a quantum computer}."}
+    \end{quote}
+    \vspace{0.3cm}
+    This is \emph{true but irrelevant}:
+    \begin{itemize}
+        \item Groth16 is \ok{perfectly zero-knowledge}:\\
+        the proof itself leaks nothing, even to an unbounded adversary.
+        \item But a protocol \bad{publishes more} than a proof:\\
+        commitments, nullifiers, ciphertexts, addresses.
+    \end{itemize}
+    \highlight[.9]{
+        \textbf{what does a quantum adversary learn from the chain?}
+    }
+\end{frame}
+
+
+%======================================================================
+\section{Quantum computer: privacy vs.~authentication}
+
+%----------------------------------------------------------------------
+\begin{frame}{Quantum computer: privacy vs.~authentication}
+    \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.47\textwidth}\small
+        \textbf{Cryptography problem}\par\vspace{0.1cm}
+        \begin{tabular}{ll}
+        \hline
+        Factoring (RSA)              & \bad{broken} \\
+        Discrete log (EC, pairings)  & \bad{broken} \\
+        Symmetric encryption (AES)   & \ok{OK} \\
+        \hline
+        \end{tabular}
+    \end{column}\pause
+    \begin{column}{0.47\textwidth}\small
+        \textbf{Consequences}\par\vspace{0.1cm}
+        \begin{tabular}{ll}
+        \hline
+        Ethereum signatures       & \bad{broken} \\
+        Ethereum consensus        & \bad{broken} \\
+        \textbf{Privacy}          & \warn{\textbf{?}} \\
+        \hline
+        \end{tabular}
+    \end{column}
+    \end{columns}
+    \vspace{0.15cm}
+    \pause
+    \begin{center}
+    \begin{tikzpicture}[>={Stealth[length=2.5mm]}, scale=0.85]
+        \draw[->, thick, white] (-5.2,0) -- (5.6,0);
+        \draw[thick, white] (-4.5,0.15) -- (-4.5,-0.15) node[below, text=white] {\footnotesize genesis};
+        \draw[thick, white] (0,0.15) -- (0,-0.15) node[below, text=white] {\footnotesize \textbf{today}};
+        \draw[thick, white] (3.5,0.15) -- (3.5,-0.15) node[below, text=white] {\footnotesize \textbf{Q-day}};
+
+        \fill[chainGold!35!black, draw=chainGold] (3.5,0.35) rectangle (5.4,1.0);
+        \node[font=\footnotesize, text=white] at (4.45,0.68) {at risk};
+        \node[left=0.15cm of {(3.5,0.68)}, anchor=east, font=\footnotesize, text=chainGold, align=right]
+            {\textbf{Authentication} (signatures, proofs): only transactions made after Q-day};
+
+        \fill[pqRed!40!black, draw=pqRed] (-4.5,-1.6) rectangle (5.4,-0.95);
+        \node[font=\footnotesize, text=white] at (0.45,-1.28) {every byte ever published is at risk, \textbf{retroactively}};
+        \node[left=0.15cm of {(-4.5,-1.28)}, anchor=east, font=\footnotesize, text=pqRed] {\textbf{Privacy}};
+        \draw[->, thick, pqRed] (4.2,-1.8) to[out=-90,in=-90,looseness=0.3] (-3.0,-1.75);
+        \node[font=\footnotesize, text=pqRed] at (0.6,-2.65) {the adversary only has to \emph{wait}: harvest now, decrypt later};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{-0.1cm}
+    \pause
+    \highlight[.9]{\textbf{Authentication}: migrate \emph{before} Q-day.\\
+    \textbf{Privacy}: whatever is published today without PQ protection is \bad{lost forever}.}
+\end{frame}
+
+%======================================================================
+\section{Privacy protocols}
+
+%----------------------------------------------------------------------
+\begin{frame}{Three protocols, one SDK}
+    \begin{center}
+    \begin{tikzpicture}
+        \node (kohaku) {\includegraphics[height=1.7cm]{kohaku-logo.pdf}};
+        \node[right=0.8cm of kohaku, align=left, text=white] {%
+            {\Large \textbf{Kohaku}}\\[0.15cm]
+            SDK for Ethereum privacy\\[0.15cm]
+            {\footnotesize \link{https://github.com/ethereum/kohaku}{github.com/ethereum/kohaku}}};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.1cm}
+    \pause
+    \begin{center}
+        We study the \textbf{three privacy protocols integrated in Kohaku}:
+    \end{center}
+    \vspace{0.1cm}
+    \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.32\textwidth}\centering
+        \includegraphics[height=2.2cm]{tornado-logo.pdf}\\[0.2cm]
+        \textbf{Tornado Cash}
+    \end{column}
+    \begin{column}{0.32\textwidth}\centering
+        \includegraphics[height=2.2cm]{privacypools-logo.pdf}\\[0.2cm]
+        \textbf{Privacy Pools}
+    \end{column}
+    \begin{column}{0.32\textwidth}\centering
+        \includegraphics[height=2.2cm]{railgun-logo.pdf}\\[0.2cm]
+        \textbf{Railgun}
+    \end{column}
+    \end{columns}
+    \vspace{0.3cm}
+    \highlight[.9]{What does a quantum computer breaks in terms of privacy?}
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}[t]{Tornado Cash \includegraphics[height=1em]{tornado-logo.pdf}}
+    \begin{center}
+    \begin{tikzpicture}[level distance=0.65cm,
+        level 1/.style={sibling distance=2.4cm},
+        level 2/.style={sibling distance=1.2cm},
+        every node/.style={draw=white, thick, rounded corners, text=white, font=\scriptsize, minimum width=0.8cm, fill=white!12!black}]
+        \node (root) {root}
+            child {node {}
+                child {node[fill=ethPurple!40!black, draw=ethPurple] {$c_1$}}
+                child {node[fill=ethPurple!40!black, draw=ethPurple] {$c_2$}}}
+            child {node {}
+                child {node[fill=ethPurple!40!black, draw=ethPurple] (c3) {$c_3$}}
+                child {node[fill=ethPurple!40!black, draw=ethPurple] {$c_4$}}};
+        \node[draw=none, fill=none, font=\footnotesize, left=1.6cm of root, align=center] {\textbf{Deposit}: publish $c$\\ (a new leaf)};
+        \node[draw=none, fill=none, font=\footnotesize, right=1.6cm of root, align=center] {\textbf{Withdraw}: publish $\mathsf{nf}$ + proof\\ ``my $c$ is a spendable leaf''};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{-0.2cm}
+    \pause
+    \begin{columns}[T,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+        {\footnotesize
+        \begin{tabular}{rl}
+        Pedersen hash & Elliptic curve MSM\\
+        Commitment & $ c = \Ped(n\Vert s)$\\
+        Nullifier & $ \mathsf{nf} = \Ped(n)$
+        \end{tabular}}
+
+        \begin{itemize}\footnotesize
+            \item Linear: $c - \mathsf{nf} = F(s)$, the nullifier cancels.
+            \item Shor + lattice: test ``is $(c,\mathsf{nf})$ a pair?''
+            \item A wrong pair passes with prob.~\warn{$15\,\%$}.
+            \item Alone: shrinks the privacy set by $\approx 7$.
+        \end{itemize}
+    \end{column}\pause\hspace{1cm}
+    \begin{column}{0.58\textwidth}
+        \onslide{\footnotesize \textbf{With metadata}: \texttt{0xa} made 7 shields, \texttt{0xb} got 7 unshields, timing fixes the pairing.}
+        \begin{center}
+        \begin{tikzpicture}[font=\scriptsize, text=white,
+            c/.style={draw=ethPurple, fill=ethPurple!40!black, rounded corners, minimum width=0.75cm, minimum height=0.3cm, inner sep=1pt},
+            nf/.style={draw=chainGold, fill=chainGold!35!black, rounded corners, minimum width=0.75cm, minimum height=0.3cm, inner sep=1pt},
+            link/.style={-{Stealth[length=1.5mm]}, white}]
+            \node[font=\scriptsize] at (0,0.35) {shields from \texttt{0xa}};
+            \node[font=\scriptsize] at (3.3,0.35) {unshields to \texttt{0xb}};
+            \node[font=\scriptsize, text=chainGold, anchor=west, align=left] at (4.35,0.17) {wrong link\\ probability};
+            % the frame is on overlay 3 here: row i appears on overlay 3+i, the verdict after the last row
+            \foreach \i/\p in {1/15, 2/2.3, 3/0.34, 4/0.051, 5/0.0076, 6/0.0011, 7/0.00017} {
+                \pgfmathtruncatemacro{\ov}{3+\i}
+                \node<\ov->[c] (c\i) at (0,-0.36*\i) {$c_{\i}$};
+                \node<\ov->[nf] (n\i) at (3.3,-0.36*\i) {$\mathsf{nf}_{\i}$};
+                \draw<\ov->[link] (c\i) -- node[above=-1pt, text=solGreen, font=\tiny] {\faCheck\ pass} (n\i);
+                \node<\ov->[font=\scriptsize, text=chainGold, anchor=west] at (4.35,-0.36*\i) {$\p$\%};
+            }
+        \end{tikzpicture}
+        \end{center}
+        \vspace{-0.2cm}
+        \onslide<11->{
+            Quantum attack + metadata: \bad{broken quantum privacy}.
+        }
+    \end{column}
+    \end{columns}
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}[t]{Privacy Pools \includegraphics[height=1em]{privacypools-logo.pdf}}
+    \begin{center}
+    \begin{tikzpicture}[level distance=0.65cm,
+        level 1/.style={sibling distance=2.4cm},
+        level 2/.style={sibling distance=1.2cm},
+        every node/.style={draw=white, thick, rounded corners, text=white, font=\scriptsize, minimum width=0.8cm, fill=white!12!black}]
+        \node (root) {root}
+            child {node {}
+                child {node[fill=solGreen!45!black, draw=solGreen] {$c_1$}}
+                child {node[fill=solGreen!45!black, draw=solGreen] {$c_2$}}}
+            child {node {}
+                child {node[fill=solGreen!45!black, draw=solGreen] (c3) {$c_3$}}
+                child {node[fill=solGreen!45!black, draw=solGreen] {$c_4$}}};
+        \node[draw=none, fill=none, font=\footnotesize, left=1.6cm of root, align=center] {\textbf{Deposit}: publish $c$\\ (a new leaf)};
+        \node[draw=none, fill=none, font=\footnotesize, right=1.6cm of root, align=center] {\textbf{Withdraw}: publish $\mathsf{nf}$ + proof\\ ``my $c$ is a spendable leaf''};
+    \end{tikzpicture}
+    \end{center}
+    \vspace{-0.3cm}
+    \pause
+    \begin{itemize}
+        \item \textbf{v1}: move to a quantum-safe Poseidon hash\\[0.1cm]
+            \begin{tabular}{rl}
+            Commitment & $c = \Pos\bigl(v,\ell,\Pos(n,s)\bigr)$\\
+            Nullifier & $ \mathsf{nf} = \Pos(n)$
+            \end{tabular}
+            
+            \ok{The protocol is post-quantum private.}
+        \pause
+        \item \textbf{v2}: \textbf{UTXO model}
+    \vspace{-.75cm}
+    \begin{center}
+    \begin{tikzpicture}[scale=0.82, every node/.style={transform shape, text=white},
+                        note/.style={box, minimum width=2.5cm, minimum height=0.7cm, font=\footnotesize},
+                        who/.style={font=\fontsize{22}{22}\selectfont},
+                        lbl/.style={font=\scriptsize}]
+        % Alice and her note
+        \node[who] (alice) at (0,0.6) {\faUser};
+        \node[lbl, below=0.02cm of alice] (alicel) {Alice};
+        \node[note, info] (old) at (2.3,0.6) {123 ETH $\to$ Alice\\ $(n,s)$};
+        % spend: a new note for Bob
+        \node[note, gold] (toB) at (7.9,0.6) {123 ETH $\to$ Bob\\ $(n',s')$};
+        \draw[arrow] (old.east) -- node[above, lbl] {spend} (toB.west);
+        % Bob
+        \node[who] (bob) at (10.2,0.6) {\faUser};
+        \node[lbl, below=0.02cm of bob] (bobl) {Bob};
+        \node[lbl, text=chainGold, below=0.1cm of toB, align=center] {Bob must learn\\ the note is for him};
+        % ECDH + AES, published on-chain (Alice encrypts)
+        \node[note, fixed] (vk) at (10.2,1.9) {viewing secret $\mathsf{vk}$\\ viewing public $\mathsf{vk}\cdot G$ (on-chain keystore)};
+        \node[note, neutral] (chain) at (4.2,-2.0) {on-chain: $\mathsf{ct}$};
+        \draw[arrow] (alicel.south) |- node[right, align=left, lbl, pos=0.2]
+            {Static \textbf{ECDH}\\$K = \KDF(r\cdot\mathsf{vk}\cdot G)$\\$\mathsf{ct} = \mathsf{xChaCha20}_K($note$)$}
+            (chain.west);
+        % Bob decrypts
+        \draw[arrow] (chain.east) -| node[below, lbl, pos=0.42]
+            {$K = \KDF(\mathsf{vk}\cdot r\cdot G)$,\ decrypts $\mathsf{ct}$}
+            (bobl.south);
+    \end{tikzpicture}
+    \end{center}
+    \pause
+    \bad{Encryption is quantum weak}, but \ok{fix is "easy"}: hybrid encryption (see later).
+    \end{itemize}
+
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}[t]{Hardware wallets integration \includegraphics[height=1em]{tornado-logo.pdf} \includegraphics[height=1em]{privacypools-logo.pdf} }
+    \begin{center}
+    \begin{tikzpicture}[every node/.style={text=white},
+                        dev/.style={box, minimum width=3.4cm, minimum height=0.8cm}]
+        % devices (always visible)
+        \node (hww) at (0,0) {\includegraphics[width=3cm]{nano.png}};
+        \node[below=0.05cm of hww, font=\footnotesize] {hardware wallet};
+        \node (a) at(11,0) {};
+        \node<2-> (host) at (9,0) {\fontsize{34}{34}\selectfont\faLaptop};
+        \node<2->[below=0.05cm of host, font=\footnotesize] {host computer};
+        % 1. the proof does not fit
+        \node[dev, danger] (zkhw) at (0,1.6) {ZK proof\\ \bad{too big: does not fit}};
+        % 2. delegate to the host
+        \node<2->[dev, fixed] (zkhost) at (9,1.6) {ZK proof\\ computed in software};
+        \draw<2->[arrow] (zkhw) -- node[above, font=\footnotesize] {delegate} (zkhost);
+        % 3. but the proof needs the secrets
+        \node<3->[dev, gold] (ns) at (0,-1.8) {\faLock\ $(n,s)$\\ must stay inside};
+        \node<3->[dev, danger] (need) at (9,-1.8) {proof needs $(n,s)$\\ \bad{impossible}};
+        \draw<3->[arrow, dashed, pqRed] (ns) -- (need);
+    \end{tikzpicture}
+    \end{center}
+    \vspace{1em}
+    \onslide<4->{%
+    \begin{center}
+        \bad{No hardware security} for Tornado Cash and Privacy Pools
+    \end{center}
+
+    "Hardware-friendly": 
+    \begin{itemize}
+        \item Derive keys $(n,s)$ using the hardware wallet (\ok{seed stays on the device}).    
+        \item \bad{Not hardware security}: the spending key is known by the host.
+    \end{itemize}
+    }
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}[t]{Wallet key derivation \includegraphics[height=1em]{tornado-logo.pdf} \includegraphics[height=1em]{privacypools-logo.pdf} \includegraphics[height=1em]{railgun-logo.pdf}}
+    How are secret keys derived in wallets?
+    \vspace{0.4cm}
+    \begin{center}
+    \begin{tikzpicture}[every node/.style={text=white}]
+        \node<2-> (fs) at (0,0) {\includegraphics[height=1.3cm]{fatsolutions-logo.png}};
+        \node<2-> (fst) at (0,-1){Fat Solutions};
+        \node<2->[anchor=west, align=left] at (2.1,0) {
+            mnemonic $\to$ \textbf{derivation path} with a hash\\
+            \includegraphics[height=.5em]{nano.png} using a new (simple) app\\
+            \ok{\faCheck\ post-quantum safe}
+        };
+        \node<3-> (kh) at (0,-3.0) {\includegraphics[width=1.3cm]{kohaku-logo.pdf}};
+        \node<3-> (kht) at (0,-4) {Kohaku};
+        \node<3->[anchor=west, align=left] at (2.1,-3.0) {
+            derived from an \textbf{Ethereum signature}\\
+            \includegraphics[height=.5em]{nano.png} using Ethereum app\\
+            \bad{\faTimes\ quantum broken}
+        };
+    \end{tikzpicture}
+    \end{center}
+    \vspace{0.3cm}
+    \onslide<4->{\highlight{Only the first option leads to \ok{quantum privacy}.}}
+\end{frame}
+
+
+%----------------------------------------------------------------------
+\begin{frame}[t]{Railgun \includegraphics[height=1em]{railgun-logo.pdf}}
+    \begin{itemize}
+        \item<1-> \textbf{UTXO model}, as Privacy Pools v2:\\notes encrypted with ECDH, \bad{same quantum break}.
+        \item<2-> \textbf{Signature verified inside the ZK proof} (\emph{\`a la} Zcash):\\the prover does not need the spending key.
+    \begin{center}
+    \begin{tikzpicture}[every node/.style={text=white},
+                        dev/.style={box, minimum width=3.6cm, minimum height=0.75cm, font=\footnotesize}]
+        \node<2-> (hww) at (0,0) {\includegraphics[width=2.4cm]{nano.png}};
+        \node<2->[left=0.05cm of hww, font=\scriptsize, align=center] {hardware\\ wallet};
+        \node<2-> (host) at (8,0) {\fontsize{26}{26}\selectfont\faLaptop};
+        \node<2->[right=0.05cm of host, font=\scriptsize, align=center] {host\\ computer};
+        \node<2->[dev, gold] (key) at (0,-1.2) {\faLock\ spending key $s$\\ \ok{never leaves the wallet}};
+        \node<2->[dev, fixed] (zk) at (8,-1.2) {ZK proof \ok{without $s$}\\ verifies the signature $\sigma$};
+        \draw<2->[arrow] (hww.east) -- node[above, font=\footnotesize]
+            {$\sigma = \mathsf{Sign}_{s}(\mathsf{tx})$: authorizes \textbf{this} $\mathsf{tx}$ only}
+            (host.west);
+    \end{tikzpicture}
+    \end{center}
+    \pause
+    \ok{Hardware security} of the spending key \ok{\faCheck}
+    \end{itemize}
+\end{frame}
+
+
+%----------------------------------------------------------------------
+\begin{frame}{Proof of concept of PQ Railgun: \link{https://pq-railgun.netlify.app}{pq-railgun.netlify.app}}
+    \begin{itemize}
+        \item Keys derived through derivation path.
+        \item Hardware integration.
+        \item Hybrid encryption: ECDH and MLKEM {\tiny (subtle, still WIP)}.
+        \item Works with \includegraphics[height=1em]{railgun-logo.pdf} production contract. Adaptation to \includegraphics[height=1em]{privacypools-logo.pdf} possible.
+        % \item {\footnotesize Subtle point: composing a KEM with ECDH correctly is not trivial (\link{https://www.youtube.com/live/T2B5f297d-Y?t=1313&si=fNZHWjvU0gG2rJgk}{Daira Hopwood}).}
+
+    \end{itemize}
+    \pause
+    \vspace{0.1cm}
+    \begin{columns}[c,onlytextwidth]
+    \begin{column}{0.36\textwidth}
+        \centering
+        \includegraphics[height=0.6\paperheight]{demo-addr.png}
+    \end{column}
+    \begin{column}{0.62\textwidth}
+        \centering
+        \includegraphics[height=0.6\paperheight, keepaspectratio]{demo-tx.png}
+    \end{column}
+    \end{columns}
+\end{frame}
+
+%======================================================================
+\section{Conclusion}
+
+%----------------------------------------------------------------------
+\begin{frame}{Conclusion}
+    \pause
+    \protocolrow{tornado-logo.pdf}{
+        \item \bad{Broken} because of Pedersen hashes.
+        \item[] Quantum attacks combined with metadata filter.}
+        \pause
+    \protocolrow{privacypools-logo.pdf}{
+        \item v1 protocol is \ok{safe}, v2 protocol is \bad{broken}.
+        \item[] \textbf{ML-KEM hybrid} encryption is \ok{possible}.
+        \item[] Wallets must use key derivation path from the mnemonic.}
+        \pause
+    \protocolrow{railgun-logo.pdf}{
+        \item Protocol is \bad{broken}: ECDH keys on-chain.
+        \item[] \textbf{ML-KEM hybrid} encryption is \ok{already implemented} (PoC).
+        \item[] Wallets must use key derivation path from the mnemonic.}
+        \pause
+    \textbf{Next steps}:
+    \begin{itemize}
+        \item \ok{Possible today}: make the \textbf{privacy} quantum safe.
+        \item \bad{Harder}: quantum safe \textbf{authentication}.\\
+        (STARK proofs, Ethereum signatures, consensus)
+    \end{itemize}
+    \pause
+    \begin{center}\Huge Questions ?\\\Large Thank you \qquad\link{https://zknox.com/}{zknox.com}\end{center}
+\end{frame}
+
+%======================================================================
+\appendix
+\section*{Backup}
+% Gray background for all backup slides
+\setbeamercolor{background canvas}{bg=backupGray}
+\colorlet{canvasBg}{backupGray}
+
+%----------------------------------------------------------------------
+\begin{frame}{Appendix: \includegraphics[height=1em]{tornado-logo.pdf} and the 15\% false openings}
+    \begin{enumerate}
+        \item Fix a base $G$ of the 251-bit order subgroup:
+        \begin{itemize}
+            \item \emph{once and for all}: $a_0 = 1, a_1 =\dlog_{G_0}(G_1), a_2 = \dlog_{G_0}(G_2)$,
+            \item \emph{per nullifier/commitment}: $\nu = \dlog_{G_0}(N)$ and $\gamma=\dlog_{G_0}(C)$.
+        \end{itemize}
+        \pause
+        \item Pedersen packs in $4$-bit windows, $50$ windows per generator:
+        \begin{center}
+        \begin{tikzpicture}[x=0.024cm,
+                            seg/.style={draw=white, thick, minimum height=0.55cm, inner sep=0, anchor=west, font=\footnotesize, text=white},
+                            brace/.style={decorate, decoration={brace, amplitude=3pt}, white},
+                            lbl/.style={font=\scriptsize, text=white}]
+            \node[seg, fill=ethPurple!40!black, minimum width=200*0.024cm] at (0,0)   {$n_0$: $200$ bits};
+            \node[seg, fill=ethPurple!40!black, minimum width=48*0.024cm]  at (200,0) {$n_1$: $48$};
+            \node[seg, fill=chainGold!35!black, minimum width=152*0.024cm] at (248,0) {$s_0$: $152$ bits};
+            \node[seg, fill=chainGold!35!black, minimum width=96*0.024cm]  at (400,0) {$s_1$: $96$ bits};
+            % generators, below
+            \draw[brace, decoration={mirror}] (0,-0.32) -- (200,-0.32) node[midway, below=3pt, lbl] {$G_0$: $50$ windows};
+            \draw[brace, decoration={mirror}] (200,-0.32) -- (400,-0.32) node[midway, below=3pt, lbl] {$G_1$: $12 + 38$ windows};
+            \draw[brace, decoration={mirror}] (400,-0.32) -- (496,-0.32) node[midway, below=3pt, lbl] {$G_2$: $24$ windows};
+        \end{tikzpicture}
+        \end{center}
+        \vspace{-0.5cm}
+        \begin{align*}
+        \nu &\equiv a_0\enc(n_0)+a_1\enc(n_1) \mod L\\
+        \gamma &\equiv a_0\enc(n_0)+a_1\bigl(\enc(n_1)+2^{60}\enc(s_0)\bigr)+a_2\enc(s_1) \mod L\\
+        \delta = \gamma-\nu & \equiv a_1 2^{60}\enc(s_0)+a_2\enc(s_1) \mod L
+        \end{align*}
+        \pause
+        \item Expand $62$ windows: {\small $c_{1+j}=a_1 2^{60+5j} \bmod L \ (j\le 37)$, $c_{39+j}=a_2 2^{5j}\bmod L \ (j\le 23)$.}\\
+        \textbf{Find} $x\in\{\pm1,\dots,\pm8\}^{62}$ \textbf{such that} $\sum_{i=1}^{62} c_i x_i \equiv \delta \mod L$.
+    \end{enumerate}
+    \pause
+    \begin{itemize}
+        \item Easy lattice reduction on a quantum computer,
+        \item but a \warn{wrong pair} passes with probability \warn{$15\,\%$} ($2^{248}/2^{250.6}$).
+        % \item and these are \textbf{genuine openings}: no algorithm can tell them apart.
+    \end{itemize}
+\end{frame}
+
+%----------------------------------------------------------------------
+\begin{frame}[t]{Appendix: hybrid note encryption in \includegraphics[height=1em]{railgun-logo.pdf}}
+    \textbf{Two goals}, which do not combine the same way:\\[0.1cm]
+    {\small
+    \begin{tabular}{rll}
+        Confidentiality & $K = H(K_{\mathsf{ecdh}} \Vert K_{\mathsf{kem}} \Vert \dots)$ & secure if \textbf{either} holds (\ok{AND} to break)\\
+        Key privacy & every public value tied to a key & broken if \textbf{any} leaks (\bad{OR} to break)
+    \end{tabular}}
+    \pause
+    \vspace{0.15cm}
+    \begin{center}
+    \begin{tikzpicture}[every node/.style={text=white},
+                        tag/.style={box, minimum width=2.4cm, minimum height=1.1cm, font=\footnotesize},
+                        txt/.style={anchor=west, align=left, font=\footnotesize, text width=8.6cm}]
+        % V2 + ML-KEM
+        \node[tag, danger] (v2) at (0,0) {V2 + ML-KEM};
+        \node[txt] at (1.4,0) {Public: $V'_S = [r]V_S$, $V'_R = [r]V_R$, $\mathsf{kemCt}$.\\
+            Shor on the address directory: $[s_S]V'_R \overset{?}{=} [s_R]V'_S$\\
+            \ok{confidential}, but \bad{sender and receiver linked}.};
+        % X-Wing
+        \node<3->[tag, gold] (xw) at (0,-1.45) {X-Wing};
+        \node<3->[txt] at (1.4,-1.45) {Ephemeral hybrid KEM: $\mathsf{kemCt} \Vert [e]G$, proven \textbf{IND-CCA}.\\
+            Key privacy is \warn{not part of its claims}; drops V2's static DH:\\
+            \warn{no sender recovery}, \warn{no sender identification}.};
+        % RGPQ v1
+        \node<4->[tag, fixed] (pq) at (0,-2.9) {RGPQ v1\\ {\scriptsize our PoC}};
+        \node<4->[txt] at (1.4,-2.9) {$V'_S$ \textbf{encrypted} under $H(K_{\mathsf{kem}})$: no curve point on-chain.\\
+            Public: $\mathsf{kemCt}$ + AES-GCM only $\Rightarrow$ ML-KEM \textbf{ANO-CCA}.\\
+            Sender blob keyed by $H(v_S)$ (seed, \ok{not reachable by Shor}).};
+    \end{tikzpicture}
+    \end{center}
+    \onslide<4->{\vspace{-0.1cm}\centering\footnotesize Cost: $+1{,}205$ B calldata per note, $+2.8\,\%$ gas (Sepolia).\par}
+\end{frame}
+
+% %----------------------------------------------------------------------
+% \begin{frame}{On Post-Quantum ZK proofs (the other clock)}
+%     \begin{center}
+%     \begin{tabular}{lcc}
+%     \hline
+%      & Pairing-based SNARK & Hash-based STARK \\
+%     \hline
+%     Assumption      & pairings & collision resistance \\
+%     Proof size      & $\sim200$ B & $>200$ kB \\
+%     Verification    & $\sim 300$k gas & $\sim$ 3M gas \\
+%     Trusted setup   & yes & \ok{no} \\
+%     \hline
+%     \end{tabular}
+%     \end{center}
+%     \pause
+%     \vspace{0.2cm}
+%     Open problems: 
+%     \begin{itemize}
+%         \item recursion/aggregation to shrink the proof,
+%         \item STARK-friendly fields,
+%         \item Client-side proving cost.
+%     \end{itemize}
+% \end{frame}
+
+\end{document}
